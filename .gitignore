@@ -1,0 +1,26 @@
+# Ignore everything by default
+/*
+
+# Keep this file tracked
+!/.gitignore
+
+# Keep only requested directories
+!/daily_diary/
+!/daily_diary/**
+
+!/data/
+!/data/**
+
+!/EDA/
+!/EDA/**
+
+# Requested folder (repo uses final_aligned)
+!/final_aligned/
+!/final_aligned/**
+
+# Also allow typo variant if created later
+!/final_alinged/
+!/final_alinged/**
+
+!/simulator/
+!/simulator/**

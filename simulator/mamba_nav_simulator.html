@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mamba Nav Simulator — Custom Field + Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--surf:#161b22;--surf2:#1f2937;--surf3:#0f1923;
+  --border:#30363d;--border2:#21262d;
+  --accent:#e91e63;--accent-dim:rgba(233,30,99,.15);
+  --green:#22c55e;--blue:#3b82f6;--yellow:#eab308;
+  --orange:#f97316;--cyan:#06b6d4;--purple:#7c3aed;
+  --red:#dc2626;--teal:#14b8a6;
+  --text:#e6edf3;--text2:#8b949e;--text3:#58a6ff;
+  --r:8px;
+}
+html,body{height:100%;overflow:hidden;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);font-size:13px}
+/* ── LAYOUT ───────────────────────────────────────────────── */
+body{display:grid;grid-template-rows:44px 1fr 48px}
+header{background:linear-gradient(135deg,#0d1117,#1a1040 50%,#0d1117);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 16px;flex-shrink:0}
+header h1{font-size:1rem;font-weight:700;background:linear-gradient(90deg,var(--accent),var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;white-space:nowrap}
+.hbadge{font-size:.65rem;padding:2px 8px;border-radius:20px;font-weight:600;background:var(--accent-dim);color:var(--accent);border:1px solid rgba(233,30,99,.3);white-space:nowrap}
+.hbadge.b{background:rgba(59,130,246,.12);color:var(--blue);border-color:rgba(59,130,246,.3)}
+.spacer{flex:1}
+#hStatus{font-size:.7rem;color:var(--text2);font-family:'JetBrains Mono',monospace}
+
+main{display:grid;grid-template-columns:230px 1fr 295px;overflow:hidden}
+
+/* ── LEFT CONFIG PANEL ────────────────────────────────────── */
+.cfg-panel{background:var(--surf);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.cfg-panel-head{padding:10px 14px 6px;border-bottom:1px solid var(--border2);font-size:.65rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);display:flex;align-items:center;justify-content:space-between}
+.cfg-scroll{flex:1;overflow-y:auto;padding:12px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.cfg-section{margin-bottom:14px}
+.cfg-section-title{font-size:.62rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid var(--border2)}
+.cfg-row{margin-bottom:8px}
+.cfg-label{font-size:.7rem;color:var(--text2);margin-bottom:3px;display:flex;justify-content:space-between}
+.cfg-label span{color:var(--text3);font-family:'JetBrains Mono',monospace;font-size:.68rem}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
+input[type=text],input[type=number],select{width:100%;background:var(--surf3);border:1px solid var(--border);border-radius:5px;padding:5px 8px;color:var(--text);font-size:.72rem;font-family:'Inter',sans-serif;outline:none;transition:border-color .2s}
+input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--accent)}
+select option{background:var(--surf2)}
+.cfg-tip{font-size:.62rem;color:var(--text2);margin-top:3px;line-height:1.5}
+.seq-preview{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--teal);background:var(--surf3);border-radius:4px;padding:4px 8px;margin-top:4px;word-break:break-all}
+.btn-apply{width:100%;padding:8px;background:var(--accent);color:#fff;border:none;border-radius:var(--r);font-size:.8rem;font-weight:600;cursor:pointer;margin-top:8px;transition:all .2s;font-family:'Inter',sans-serif}
+.btn-apply:hover{background:#c2185b;transform:translateY(-1px)}
+.btn-apply:disabled{opacity:.4;cursor:default;transform:none}
+.btn-outline{width:100%;padding:6px;background:var(--surf2);color:var(--text2);border:1px solid var(--border);border-radius:var(--r);font-size:.75rem;cursor:pointer;margin-top:4px;transition:all .2s;font-family:'Inter',sans-serif}
+.btn-outline:hover{color:var(--text);border-color:var(--text2)}
+
+/* ── CENTER CANVAS PANEL ──────────────────────────────────── */
+.canvas-panel{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--border)}
+.canvas-wrap{flex:1;display:flex;align-items:center;justify-content:center;background:#060c10;position:relative;overflow:hidden}
+#fieldCanvas{display:block;max-width:100%;max-height:100%;border-radius:4px}
+.phase-tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(13,17,23,.9);border:1px solid var(--accent);border-radius:20px;padding:3px 14px;font-size:.72rem;font-weight:600;color:var(--accent);backdrop-filter:blur(4px);pointer-events:none;letter-spacing:.04em;white-space:nowrap}
+.legend{display:flex;gap:14px;padding:6px 12px;background:var(--surf);border-top:1px solid var(--border);flex-wrap:wrap;align-items:center;flex-shrink:0}
+.li{display:flex;align-items:center;gap:5px;font-size:.65rem;color:var(--text2)}
+.ll{width:18px;height:3px;border-radius:2px;flex-shrink:0}
+
+/* ── RIGHT PANEL ──────────────────────────────────────────── */
+.right-panel{display:flex;flex-direction:column;overflow:hidden;background:var(--surf)}
+
+/* Tabs */
+.tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.tab{flex:1;padding:8px 4px;text-align:center;font-size:.68rem;font-weight:600;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;user-select:none}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* Tab content */
+.tab-content{display:none;flex:1;overflow-y:auto;flex-direction:column;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.tab-content.active{display:flex}
+
+/* Cards */
+.card{padding:12px;border-bottom:1px solid var(--border2)}
+.card-title{font-size:.62rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin-bottom:10px;display:flex;align-items:center;gap:5px}
+.card-title::before{content:'';display:inline-block;width:3px;height:11px;background:var(--accent);border-radius:2px}
+
+/* Metric grid */
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.metric{background:var(--surf2);border-radius:var(--r);padding:8px 10px;border:1px solid var(--border2);position:relative;overflow:hidden}
+.metric::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:2px 2px 0 0}
+.metric.green::before{background:var(--green)}.metric.blue::before{background:var(--blue)}
+.metric.yellow::before{background:var(--yellow)}.metric.red::before{background:var(--red)}
+.metric.pink::before{background:var(--accent)}.metric.cyan::before{background:var(--cyan)}
+.metric.orange::before{background:var(--orange)}.metric.purple::before{background:var(--purple)}
+.metric.teal::before{background:var(--teal)}
+.ml{font-size:.6rem;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.mv{font-family:'JetBrains Mono',monospace;font-size:.95rem;font-weight:500;color:var(--text);transition:color .2s}
+.mu{font-size:.58rem;color:var(--text2);margin-left:2px}
+
+/* Progress */
+.prog-bar{height:5px;background:var(--border2);border-radius:3px;overflow:hidden;margin-top:5px}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--cyan));border-radius:3px;transition:width .3s ease;width:0%}
+
+/* Row pills */
+.row-seq{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.rpill{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:700;font-family:'JetBrains Mono',monospace;border:2px solid var(--border);color:var(--text2);transition:all .3s}
+.rpill.done{background:rgba(34,197,94,.2);border-color:var(--green);color:var(--green)}
+.rpill.active{background:rgba(233,30,99,.2);border-color:var(--accent);color:var(--accent);animation:pip 1s infinite}
+.rpill.pending{opacity:.35}
+@keyframes pip{0%,100%{box-shadow:0 0 0 0 rgba(233,30,99,.4)}50%{box-shadow:0 0 0 4px rgba(233,30,99,0)}}
+
+/* Mamba bars */
+.ssm-wrap{display:flex;gap:4px;height:36px;align-items:flex-end;margin-top:6px}
+.ssm-bar{flex:1;background:var(--accent);border-radius:2px 2px 0 0;transition:height .1s;min-height:2px;opacity:.85}
+.gauge-row{display:flex;align-items:center;gap:7px;margin-top:8px}
+.gauge-lbl{font-size:.6rem;color:var(--text2);width:52px;flex-shrink:0}
+.gauge-track{flex:1;height:5px;background:var(--border2);border-radius:3px;overflow:hidden}
+.gauge-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--accent));border-radius:3px;transition:width .1s}
+.gauge-val{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--accent);width:38px;text-align:right}
+
+/* ── ANALYTICS CHARTS ─────────────────────────────────────── */
+.chart-wrap{background:var(--surf2);border-radius:var(--r);margin-top:8px;padding:8px;position:relative}
+.chart-title{font-size:.62rem;color:var(--text2);margin-bottom:6px;display:flex;justify-content:space-between}
+canvas.chart{display:block;width:100%;border-radius:4px}
+.chart-legend{display:flex;gap:10px;margin-top:5px;flex-wrap:wrap}
+.cl{display:flex;align-items:center;gap:4px;font-size:.6rem;color:var(--text2)}
+.cl-dot{width:8px;height:3px;border-radius:2px}
+
+/* ── STATS TABLE ──────────────────────────────────────────── */
+.stats-table{width:100%;border-collapse:collapse;font-size:.68rem}
+.stats-table th{background:var(--surf3);padding:5px 8px;text-align:left;color:var(--text2);font-weight:600;font-size:.6rem;letter-spacing:.05em;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.stats-table td{padding:5px 8px;border-bottom:1px solid var(--border2);font-family:'JetBrains Mono',monospace;font-size:.67rem}
+.stats-table tr:hover td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:.58rem;font-weight:600}
+.badge.done{background:rgba(34,197,94,.15);color:var(--green)}
+.badge.active{background:rgba(233,30,99,.15);color:var(--accent)}
+.badge.pending{background:rgba(139,148,158,.1);color:var(--text2)}
+.err-bar{display:inline-block;height:4px;border-radius:2px;background:var(--green);vertical-align:middle;margin-left:4px;min-width:2px}
+
+/* ── CONTROLS ─────────────────────────────────────────────── */
+.controls{background:var(--surf);border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 14px;flex-wrap:nowrap;overflow-x:auto}
+.btn{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:7px;font-size:.78rem;font-weight:600;cursor:pointer;border:none;transition:all .2s;font-family:'Inter',sans-serif;white-space:nowrap;flex-shrink:0}
+.btn-prim{background:var(--accent);color:#fff;box-shadow:0 0 10px rgba(233,30,99,.35)}
+.btn-prim:hover{background:#c2185b;transform:translateY(-1px)}
+.btn-sec{background:var(--surf2);color:var(--text);border:1px solid var(--border)}
+.btn-sec:hover{background:var(--border)}
+.tgl-grp{display:flex;gap:3px;background:var(--surf2);border:1px solid var(--border);border-radius:7px;padding:3px;flex-shrink:0}
+.tgl{padding:4px 10px;border-radius:5px;font-size:.7rem;font-weight:500;cursor:pointer;border:none;background:transparent;color:var(--text2);transition:all .15s;font-family:'Inter',sans-serif;white-space:nowrap}
+.tgl.active{background:var(--surf);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.clabel{font-size:.68rem;color:var(--text2);font-weight:500;flex-shrink:0;white-space:nowrap}
+.sw-wrap{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.sw{position:relative;width:32px;height:18px;flex-shrink:0}
+.sw input{opacity:0;width:0;height:0}
+.sw-sl{position:absolute;inset:0;background:var(--border);border-radius:18px;cursor:pointer;transition:.2s}
+.sw-sl::before{content:'';position:absolute;width:12px;height:12px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+input:checked+.sw-sl{background:var(--accent)}
+input:checked+.sw-sl::before{transform:translateX(14px)}
+.vdiv{width:1px;height:20px;background:var(--border);margin:0 2px;flex-shrink:0}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0}
+.sdot.idle{background:var(--text2);animation:none!important}
+.sdot.done{background:var(--green);animation:none!important}
+@keyframes sd{0%,100%{opacity:1}50%{opacity:.3}}
+.sdot:not(.idle):not(.done){animation:sd 1.5s infinite}
+
+/* scrollbars */
+.cfg-scroll::-webkit-scrollbar,.tab-content::-webkit-scrollbar{width:3px}
+.cfg-scroll::-webkit-scrollbar-track,.tab-content::-webkit-scrollbar-track{background:transparent}
+.cfg-scroll::-webkit-scrollbar-thumb,.tab-content::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <span style="font-size:1.2rem">🚜</span>
+  <h1>Mamba Navigation Simulator</h1>
+  <span class="hbadge">SSM Model</span>
+  <span class="hbadge b" id="hFieldInfo">80m × 35m · 8 rows</span>
+  <div class="spacer"></div>
+  <span id="hStatus">IDLE — Configure field then press ▶</span>
+</header>
+
+<main>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!--  LEFT — CONFIG PANEL                                   -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="cfg-panel">
+  <div class="cfg-panel-head">
+    <span>⚙ Field Configuration</span>
+    <span id="cfgStatus" style="color:var(--green);font-size:.6rem">APPLIED</span>
+  </div>
+  <div class="cfg-scroll">
+
+    <!-- Field Geometry -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">Field Geometry</div>
+
+      <div class="cfg-row">
+        <div class="cfg-label">Field Length <span id="lbl_len">80 m</span></div>
+        <input type="range" id="cfg_len" min="20" max="300" step="5" value="80">
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-label">Field Width <span id="lbl_wid">35 m</span></div>
+        <input type="range" id="cfg_wid" min="10" max="150" step="5" value="35">
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-label">Number of Rows <span id="lbl_rows">8</span></div>
+        <input type="range" id="cfg_rows" min="2" max="20" step="1" value="8">
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-label">Row Spacing <span id="lbl_spacing">4.38 m</span></div>
+        <input type="range" id="cfg_spacing" min="1" max="15" step="0.25" value="4.375" disabled>
+        <div class="cfg-tip">Auto = Width ÷ Rows</div>
+      </div>
+    </div>
+
+    <!-- Row Sequence -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">Row Sequence</div>
+      <div class="cfg-row">
+        <div class="cfg-label">Mode</div>
+        <select id="cfg_seqMode">
+          <option value="auto">Auto (skip-row pattern)</option>
+          <option value="sequential">Sequential (1→2→3…)</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+      <div class="cfg-row" id="customSeqRow" style="display:none">
+        <div class="cfg-label">Custom Sequence</div>
+        <input type="text" id="cfg_seqCustom" placeholder="e.g. 1,5,2,6,3,7,4,8">
+        <div class="cfg-tip">Comma-separated row numbers</div>
+      </div>
+      <div class="seq-preview" id="seqPreview">1 → 5 → 2 → 6 → 3 → 7 → 4 → 8</div>
+    </div>
+
+    <!-- Vehicle -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">Vehicle & Physics</div>
+      <div class="cfg-row">
+        <div class="cfg-label">Speed <span id="lbl_speed">1.5 m/s</span></div>
+        <input type="range" id="cfg_speed" min="0.5" max="4" step="0.25" value="1.5">
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-label">GPS Noise σ <span id="lbl_noise">0.25 m</span></div>
+        <input type="range" id="cfg_noise" min="0.01" max="1.0" step="0.01" value="0.25">
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-label">Arc Tension <span id="lbl_arc">0.55</span></div>
+        <input type="range" id="cfg_arc" min="0.3" max="0.85" step="0.05" value="0.55">
+        <div class="cfg-tip">Controls headland arc curvature</div>
+      </div>
+    </div>
+
+    <!-- Mamba Tuning -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">Mamba SSM Tuning</div>
+      <div class="cfg-row">
+        <div class="cfg-label">State Size d <span id="lbl_dstate">4</span></div>
+        <input type="range" id="cfg_dstate" min="2" max="16" step="2" value="4">
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-label">Decay A <span id="lbl_decay">0.90</span></div>
+        <input type="range" id="cfg_decay" min="0.3" max="1.5" step="0.05" value="0.9">
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-label">Input B <span id="lbl_inB">0.60</span></div>
+        <input type="range" id="cfg_inB" min="0.1" max="1.5" step="0.05" value="0.6">
+      </div>
+    </div>
+
+    <!-- CTE Threshold -->
+    <div class="cfg-section">
+      <div class="cfg-section-title">Alert Thresholds</div>
+      <div class="cfg-row">
+        <div class="cfg-label">CTE Warn (yellow) <span id="lbl_cteW">0.15 m</span></div>
+        <input type="range" id="cfg_cteW" min="0.05" max="0.5" step="0.05" value="0.15">
+      </div>
+      <div class="cfg-row">
+        <div class="cfg-label">CTE Alert (red) <span id="lbl_cteA">0.30 m</span></div>
+        <input type="range" id="cfg_cteA" min="0.1" max="1.0" step="0.05" value="0.30">
+      </div>
+    </div>
+
+    <button class="btn-apply" id="btnApply">⚡ Apply & Regenerate Field</button>
+    <button class="btn-outline" id="btnDefault">↺ Reset to Default</button>
+
+  </div><!-- cfg-scroll -->
+</div><!-- cfg-panel -->
+
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!--  CENTER — FIELD CANVAS                                 -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="canvas-panel">
+  <div class="canvas-wrap">
+    <canvas id="fieldCanvas"></canvas>
+    <div class="phase-tag" id="phaseTag">READY — Press ▶ Play</div>
+  </div>
+  <div class="legend">
+    <div class="li"><div class="ll" style="background:#22c55e"></div>Ground Truth</div>
+    <div class="li"><div class="ll" style="background:#f97316;opacity:.7"></div>GPS (noisy)</div>
+    <div class="li"><div class="ll" style="background:#e91e63"></div>Mamba filtered</div>
+    <div class="li"><div class="ll" style="background:#1d4ed8"></div>Row centrelines</div>
+    <div class="li"><div class="ll" style="background:#dc2626"></div>Headland arcs</div>
+    <div class="li"><div class="ll" style="background:linear-gradient(90deg,#22c55e,#eab308,#dc2626)"></div>CTE heatmap</div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!--  RIGHT — TABS: Dashboard | Analytics | Stats           -->
+<!-- ══════════════════════════════════════════════════════ -->
+<div class="right-panel">
+  <div class="tabs">
+    <div class="tab active" data-tab="dash">📊 Dashboard</div>
+    <div class="tab" data-tab="analytics">📈 Analytics</div>
+    <div class="tab" data-tab="stats">📋 Per-Row Stats</div>
+  </div>
+
+  <!-- ── DASHBOARD TAB ──────────────────────────────────── -->
+  <div class="tab-content active" id="tab-dash">
+    <div class="card">
+      <div class="card-title">Live Position</div>
+      <div class="mgrid">
+        <div class="metric green"><div class="ml">North (Y)</div><div class="mv" id="mY">0.00<span class="mu">m</span></div></div>
+        <div class="metric blue"><div class="ml">East (X)</div><div class="mv" id="mX">0.00<span class="mu">m</span></div></div>
+        <div class="metric yellow"><div class="ml">Heading</div><div class="mv" id="mHd">0.0<span class="mu">°</span></div></div>
+        <div class="metric cyan"><div class="ml">Speed</div><div class="mv" id="mSpd">0.0<span class="mu">m/s</span></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Error Metrics</div>
+      <div class="mgrid">
+        <div class="metric red"><div class="ml">CTE (Mamba)</div><div class="mv" id="mCTE">0.000<span class="mu">m</span></div></div>
+        <div class="metric orange"><div class="ml">CTE (GPS)</div><div class="mv" id="mGpsCTE">0.000<span class="mu">m</span></div></div>
+        <div class="metric pink"><div class="ml">Mamba RMSE</div><div class="mv" id="mMambaRMSE">0.000<span class="mu">m</span></div></div>
+        <div class="metric purple"><div class="ml">GPS RMSE</div><div class="mv" id="mGpsRMSE">0.000<span class="mu">m</span></div></div>
+        <div class="metric teal"><div class="ml">Improvement</div><div class="mv" id="mImprove">—</div></div>
+        <div class="metric green"><div class="ml">Phase</div><div class="mv" id="mPhase" style="font-size:.72rem">ENTRY</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Mission Progress</div>
+      <div style="display:flex;justify-content:space-between;font-size:.62rem;color:var(--text2);margin-bottom:3px">
+        <span id="prgLabel">0 / 0 steps</span><span id="prgPct">0%</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+      <div class="row-seq" id="rowSeq"></div>
+      <div style="font-size:.62rem;color:var(--text2);margin-top:6px">
+        Current row: <span id="curRowLbl" style="color:var(--accent);font-weight:600">—</span>
+        &nbsp;|&nbsp; Done: <span id="doneRowLbl" style="color:var(--green);font-weight:600">0</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Mamba SSM State</div>
+      <div style="font-size:.6rem;color:var(--text2);margin-bottom:4px">Hidden states h[i] — selective memory</div>
+      <div class="ssm-wrap" id="ssmWrap"></div>
+      <div style="font-size:.58rem;color:var(--text2);text-align:center;margin-top:2px" id="ssmLbl">h[0]…</div>
+      <div class="gauge-row">
+        <span class="gauge-lbl">Δ (selective)</span>
+        <div class="gauge-track"><div class="gauge-fill" id="gDt"></div></div>
+        <span class="gauge-val" id="vDt">0.08</span>
+      </div>
+      <div class="gauge-row">
+        <span class="gauge-lbl">GPS noise</span>
+        <div class="gauge-track"><div class="gauge-fill" id="gNoise" style="background:linear-gradient(90deg,var(--orange),var(--yellow))"></div></div>
+        <span class="gauge-val" id="vNoise">0.00</span>
+      </div>
+      <div class="gauge-row">
+        <span class="gauge-lbl">Mamba err</span>
+        <div class="gauge-track"><div class="gauge-fill" id="gMErr" style="background:linear-gradient(90deg,var(--accent),var(--purple))"></div></div>
+        <span class="gauge-val" id="vMErr">0.00</span>
+      </div>
+    </div>
+  </div><!-- tab-dash -->
+
+  <!-- ── ANALYTICS TAB ───────────────────────────────────── -->
+  <div class="tab-content" id="tab-analytics">
+    <div class="card">
+      <div class="card-title">CTE Over Time: GPS vs Mamba</div>
+      <div class="chart-wrap">
+        <div class="chart-title">
+          <span>Cross-Track Error (m)</span>
+          <span id="cteMaxLbl" style="color:var(--text3);font-size:.6rem">max: —</span>
+        </div>
+        <canvas class="chart" id="cteCmp" height="90"></canvas>
+        <div class="chart-legend">
+          <div class="cl"><div class="cl-dot" style="background:var(--orange)"></div>GPS</div>
+          <div class="cl"><div class="cl-dot" style="background:var(--accent)"></div>Mamba</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Per-Row Mean CTE (Mamba)</div>
+      <div class="chart-wrap">
+        <canvas class="chart" id="rowCTE" height="80"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Error Improvement Over Time</div>
+      <div class="chart-wrap">
+        <div class="chart-title"><span>Mamba error reduction vs GPS (%)</span></div>
+        <canvas class="chart" id="impChart" height="70"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">CTE Distribution (Mamba)</div>
+      <div class="chart-wrap">
+        <canvas class="chart" id="histChart" height="70"></canvas>
+      </div>
+    </div>
+  </div><!-- tab-analytics -->
+
+  <!-- ── STATS TAB ───────────────────────────────────────── -->
+  <div class="tab-content" id="tab-stats">
+    <div class="card" style="overflow-x:auto">
+      <div class="card-title">Per-Row Statistics</div>
+      <table class="stats-table" id="statsTable">
+        <thead>
+          <tr>
+            <th>Row</th><th>Status</th><th>μ CTE</th><th>Max</th><th>GPS μ</th><th>Improve</th>
+          </tr>
+        </thead>
+        <tbody id="statsTbody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">Mission Summary</div>
+      <div class="mgrid">
+        <div class="metric green"><div class="ml">Total Distance</div><div class="mv" id="sumDist">0.0<span class="mu">m</span></div></div>
+        <div class="metric blue"><div class="ml">Duration</div><div class="mv" id="sumTime">0:00<span class="mu"></span></div></div>
+        <div class="metric pink"><div class="ml">Mamba RMSE</div><div class="mv" id="sumMRMSE">0.000<span class="mu">m</span></div></div>
+        <div class="metric purple"><div class="ml">GPS RMSE</div><div class="mv" id="sumGRMSE">0.000<span class="mu">m</span></div></div>
+        <div class="metric teal"><div class="ml">Best Row</div><div class="mv" id="sumBest">—</div></div>
+        <div class="metric red"><div class="ml">Worst Row</div><div class="mv" id="sumWorst">—</div></div>
+      </div>
+      <div style="text-align:center;padding-top:8px;font-size:.7rem;color:var(--green)" id="sumMsg">—</div>
+    </div>
+  </div><!-- tab-stats -->
+
+</div><!-- right-panel -->
+</main>
+
+<!-- CONTROLS -->
+<div class="controls">
+  <div class="sdot idle" id="sdot"></div>
+  <button class="btn btn-prim" id="btnPlay"><span>▶</span> Play</button>
+  <button class="btn btn-sec"  id="btnReset"><span>⟳</span> Reset</button>
+  <div class="vdiv"></div>
+  <span class="clabel">Speed</span>
+  <div class="tgl-grp">
+    <button class="tgl active" data-spd="1">1×</button>
+    <button class="tgl" data-spd="2">2×</button>
+    <button class="tgl" data-spd="5">5×</button>
+    <button class="tgl" data-spd="10">10×</button>
+  </div>
+  <div class="vdiv"></div>
+  <div class="sw-wrap">
+    <span class="clabel">GPS Noise</span>
+    <label class="sw"><input type="checkbox" id="togNoise" checked><span class="sw-sl"></span></label>
+  </div>
+  <div class="sw-wrap">
+    <span class="clabel">Trails</span>
+    <label class="sw"><input type="checkbox" id="togTrail" checked><span class="sw-sl"></span></label>
+  </div>
+  <div class="sw-wrap">
+    <span class="clabel">Heatmap</span>
+    <label class="sw"><input type="checkbox" id="togHeat" checked><span class="sw-sl"></span></label>
+  </div>
+  <div class="vdiv"></div>
+  <span class="clabel" id="ctrlInfo" style="color:var(--text2);font-size:.65rem">—</span>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!--  JAVASCRIPT                                             -->
+<!-- ════════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ─────────────────────────────────────────────────────────────
+//  CONFIG (live, updated by left panel)
+// ─────────────────────────────────────────────────────────────
+let CFG = {
+  fieldLen : 80,
+  fieldWid : 35,
+  nRows    : 8,
+  seqMode  : 'auto',
+  seqCustom: '',
+  speed    : 1.5,
+  noiseSig : 0.25,
+  arcTens  : 0.55,
+  dState   : 4,
+  decayA   : 0.9,
+  inputB   : 0.6,
+  cteWarn  : 0.15,
+  cteAlert : 0.30,
+};
+
+// ─────────────────────────────────────────────────────────────
+//  ROW SEQUENCE GENERATOR
+// ─────────────────────────────────────────────────────────────
+function autoSeq(n) {
+  const half = Math.ceil(n / 2);
+  const seq  = [];
+  for (let i = 0; i < half; i++) {
+    seq.push(i + 1);
+    if (i + half + 1 <= n) seq.push(i + half + 1);
+  }
+  return seq;
+}
+function seqFromConfig() {
+  if (CFG.seqMode === 'auto')       return autoSeq(CFG.nRows);
+  if (CFG.seqMode === 'sequential') return Array.from({length: CFG.nRows}, (_, i) => i + 1);
+  // custom
+  const raw = CFG.seqCustom.split(',').map(s => parseInt(s.trim(), 10))
+    .filter(n => !isNaN(n) && n >= 1 && n <= CFG.nRows);
+  return raw.length > 0 ? raw : autoSeq(CFG.nRows);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  PATH GENERATION
+// ─────────────────────────────────────────────────────────────
+function lerp(a, b, t) { return a + (b - a) * t; }
+function cubicBez(t, p0, p1, p2, p3) {
+  const m = 1 - t;
+  return m*m*m*p0 + 3*m*m*t*p1 + 3*m*t*t*p2 + t*t*t*p3;
+}
+
+function linePts(x0, y0, x1, y1, n = 100) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    pts.push({ x: lerp(x0, x1, t), y: lerp(y0, y1, t) });
+  }
+  return pts;
+}
+
+function arcPts(x, y1, y2, side, tension, n = 80) {
+  const d   = Math.abs(y2 - y1) * tension;
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t  = i / n;
+    const bx = side === 'right'
+      ? cubicBez(t, x, x + d, x + d, x)
+      : cubicBez(t, x, x - d, x - d, x);
+    const by = cubicBez(t, y1, y1, y2, y2);
+    pts.push({ x: bx, y: by });
+  }
+  return pts;
+}
+
+let PATH = [], SEGMENTS = [], ROW_SEQ = [], ROW_Y = {};
+
+function buildPath() {
+  const { fieldLen: FW, fieldWid: FH, nRows: NR, arcTens: AT } = CFG;
+  const spacing = FH / NR;
+  ROW_Y = {};
+  for (let i = 1; i <= NR; i++) ROW_Y[i] = (i - 0.5) * spacing;
+
+  ROW_SEQ = seqFromConfig();
+  SEGMENTS = [];
+
+  // Entry
+  const entPts = linePts(0, 0, 0, ROW_Y[ROW_SEQ[0]], 30);
+  SEGMENTS.push({ pts: entPts, type: 'entry', row: 0 });
+
+  for (let si = 0; si < ROW_SEQ.length; si++) {
+    const r      = ROW_SEQ[si];
+    const y      = ROW_Y[r];
+    const goR    = (si % 2 === 0);
+
+    const rowPts = goR ? linePts(0, y, FW, y, 150) : linePts(FW, y, 0, y, 150);
+    SEGMENTS.push({ pts: rowPts, type: 'row', row: r, dir: goR ? 'east' : 'west' });
+
+    if (si < ROW_SEQ.length - 1) {
+      const nr  = ROW_SEQ[si + 1];
+      const ny  = ROW_Y[nr];
+      const ap  = goR
+        ? arcPts(FW, y, ny, 'right', AT, 80)
+        : arcPts(0,  y, ny, 'left',  AT, 80);
+      SEGMENTS.push({ pts: ap, type: 'arc', row: r, arcTo: nr });
+    }
+  }
+
+  PATH = [];
+  for (const seg of SEGMENTS) {
+    for (const pt of seg.pts) {
+      PATH.push({ x: pt.x, y: pt.y, type: seg.type, row: seg.row, dir: seg.dir });
+    }
+  }
+  // compute headings
+  PATH_HDG = PATH.map((_, i) => {
+    if (i >= PATH.length - 1) return PATH_HDG ? PATH_HDG[PATH_HDG.length - 1] : 0;
+    const dx = PATH[i+1].x - PATH[i].x;
+    const dy = PATH[i+1].y - PATH[i].y;
+    return Math.atan2(dy, dx);
+  });
+}
+
+let PATH_HDG = [];
+
+// ─────────────────────────────────────────────────────────────
+//  MAMBA SSM
+// ─────────────────────────────────────────────────────────────
+class MambaSSM {
+  constructor(d, A, B) {
+    this.d   = d;
+    this.A   = A;
+    this.B   = B;
+    this.h   = new Float64Array(d);
+    this.dt  = 0.08;
+  }
+  reset() { this.h.fill(0); this.dt = 0.08; }
+  update(meas, vel) {
+    this.dt     = 0.08 + 0.72 * (1 - Math.exp(-3.0 * Math.abs(vel)));
+    const Abar  = Math.exp(-this.A * this.dt);
+    const Bbar  = this.dt * this.B;
+    let out     = 0;
+    for (let i = 0; i < this.d; i++) {
+      this.h[i] = Abar * this.h[i] + Bbar * meas;
+      out      += this.h[i];
+    }
+    return out / this.d;
+  }
+  state() { return Array.from(this.h); }
+}
+
+let mambaX, mambaY;
+function initMamba() {
+  mambaX = new MambaSSM(CFG.dState, CFG.decayA, CFG.inputB);
+  mambaY = new MambaSSM(CFG.dState, CFG.decayA, CFG.inputB);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  CANVAS SETUP
+// ─────────────────────────────────────────────────────────────
+const canvas = document.getElementById('fieldCanvas');
+const ctx    = canvas.getContext('2d');
+
+let SCALE = 9;
+const ML = 55, MR = 75, MB = 36, MT = 18;
+
+function toC(fx, fy) {
+  return { cx: ML + fx * SCALE, cy: canvas.height - MB - fy * SCALE };
+}
+
+function fitCanvas() {
+  const wrap = canvas.parentElement;
+  const W = wrap.clientWidth - 14;
+  const H = wrap.clientHeight - 14;
+  const sx = (W - ML - MR) / CFG.fieldLen;
+  const sy = (H - MT - MB) / CFG.fieldWid;
+  SCALE = Math.min(sx, sy, 14);
+  canvas.width  = ML + CFG.fieldLen * SCALE + MR;
+  canvas.height = MT + CFG.fieldWid * SCALE + MB;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────────────────────
+let pathIdx = 0, isPlaying = false, speedMult = 1;
+let noiseOn = true, trailOn = true, heatOn = true;
+let animId = null, lastTs = null, stepAcc = 0;
+
+const MAX_TRAIL = 8000;
+const trueTrail = [], gpsTrail = [], mambaTrail = [];
+const cteHist   = [];   // {t, mamba, gps}
+const impHist   = [];   // improvement %
+const rowDone   = new Set();
+let   curRow    = 0;
+
+// Per-row stats
+const rowStats  = {};   // { rowNum: { mambaCTEs:[], gpsCTEs:[], startIdx, endIdx } }
+
+// Global accumulators
+let gpsErrSq = 0, mambaErrSq = 0, errN = 0;
+let missionStart = 0;
+let totalDist = 0;
+
+// Heatmap grid
+let heatGrid = null;   // Float32Array, filled with CTE values
+
+function resetState() {
+  pathIdx = 0; isPlaying = false; lastTs = null; stepAcc = 0;
+  trueTrail.length = 0; gpsTrail.length = 0; mambaTrail.length = 0;
+  cteHist.length = 0; impHist.length = 0;
+  rowDone.clear(); curRow = 0;
+  for (const k in rowStats) delete rowStats[k];
+  gpsErrSq = 0; mambaErrSq = 0; errN = 0;
+  totalDist = 0; missionStart = performance.now();
+  heatGrid = null;
+  initMamba();
+}
+
+// ─────────────────────────────────────────────────────────────
+//  NOISE
+// ─────────────────────────────────────────────────────────────
+function randn() {
+  let u = 0, v = 0;
+  while (!u) u = Math.random();
+  while (!v) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  HEATMAP GRID
+// ─────────────────────────────────────────────────────────────
+const HM_COLS = 40, HM_ROWS_G = 20;
+
+function initHeatGrid() {
+  heatGrid = new Float32Array(HM_COLS * HM_ROWS_G).fill(0);
+}
+function addHeat(x, y, cte) {
+  if (!heatGrid) return;
+  const ci = Math.floor((x / CFG.fieldLen)  * HM_COLS);
+  const ri = Math.floor((y / CFG.fieldWid) * HM_ROWS_G);
+  if (ci < 0 || ci >= HM_COLS || ri < 0 || ri >= HM_ROWS_G) return;
+  const idx = ri * HM_COLS + ci;
+  heatGrid[idx] = Math.max(heatGrid[idx], cte);
+}
+function drawHeatmap() {
+  if (!heatGrid || !heatOn) return;
+  const cw = CFG.fieldLen * SCALE / HM_COLS;
+  const ch = CFG.fieldWid * SCALE / HM_ROWS_G;
+  const maxH = Math.max(...heatGrid, 0.001);
+  for (let ri = 0; ri < HM_ROWS_G; ri++) {
+    for (let ci = 0; ci < HM_COLS; ci++) {
+      const v = heatGrid[ri * HM_COLS + ci] / maxH;
+      if (v < 0.05) continue;
+      const x = ML + ci * cw;
+      const y = MT + (HM_ROWS_G - 1 - ri) * ch;
+      // Green→Yellow→Red gradient
+      let r, g, b;
+      if (v < 0.5) { r = Math.round(v*2*255); g = 200; b = 60; }
+      else { r = 255; g = Math.round((1-v)*2*200); b = 60; }
+      ctx.fillStyle = `rgba(${r},${g},${b},${0.1 + v * 0.35})`;
+      ctx.fillRect(x, y, cw + 1, ch + 1);
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  DRAW STATIC
+// ─────────────────────────────────────────────────────────────
+function drawStatic() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const tl = toC(0, CFG.fieldWid), br = toC(CFG.fieldLen, 0);
+  const fw = br.cx - tl.cx, fh = br.cy - tl.cy;
+
+  // Field bg
+  ctx.fillStyle = '#0a1a0b';
+  ctx.fillRect(tl.cx, tl.cy, fw, fh);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)'; ctx.lineWidth = .5;
+  for (let x = 0; x <= CFG.fieldLen; x += Math.max(5, Math.floor(CFG.fieldLen/10))) {
+    const p = toC(x, 0);
+    ctx.beginPath(); ctx.moveTo(p.cx, MT); ctx.lineTo(p.cx, canvas.height - MB); ctx.stroke();
+  }
+  for (let y = 0; y <= CFG.fieldWid; y += Math.max(2, Math.floor(CFG.fieldWid/7))) {
+    const p = toC(0, y);
+    ctx.beginPath(); ctx.moveTo(ML, p.cy); ctx.lineTo(ML + CFG.fieldLen * SCALE, p.cy); ctx.stroke();
+  }
+
+  // Heatmap (behind rows)
+  drawHeatmap();
+
+  // Headland zones
+  ctx.fillStyle = 'rgba(220,38,38,0.04)';
+  ctx.fillRect(tl.cx - MR + 6, tl.cy, MR - 6, fh);
+  ctx.fillRect(ML, tl.cy, ML * 0.6, fh);
+
+  // Arcs (planned)
+  for (const seg of SEGMENTS) {
+    if (seg.type !== 'arc' || seg.pts.length < 2) continue;
+    ctx.strokeStyle = 'rgba(220,38,38,0.4)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    let p0 = toC(seg.pts[0].x, seg.pts[0].y);
+    ctx.moveTo(p0.cx, p0.cy);
+    seg.pts.forEach((pt, i) => { if (i) { const p = toC(pt.x, pt.y); ctx.lineTo(p.cx, p.cy); } });
+    ctx.stroke();
+  }
+
+  // Row centrelines
+  for (let r = 1; r <= CFG.nRows; r++) {
+    const y  = ROW_Y[r];
+    const p0 = toC(0, y), p1 = toC(CFG.fieldLen, y);
+    const done   = rowDone.has(r), active = r === curRow;
+    ctx.strokeStyle = done ? 'rgba(34,197,94,.5)' : active ? '#3b82f6' : 'rgba(29,78,216,.35)';
+    ctx.lineWidth   = active ? 2 : .8;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(p0.cx, p0.cy); ctx.lineTo(p1.cx, p1.cy); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Waypoint dots
+    for (let x = 0; x <= CFG.fieldLen; x += Math.max(5, Math.floor(CFG.fieldLen / 12))) {
+      const dp = toC(x, y);
+      ctx.beginPath(); ctx.arc(dp.cx, dp.cy, 2, 0, Math.PI * 2);
+      ctx.fillStyle = done ? 'rgba(34,197,94,.55)' : 'rgba(59,130,246,.35)';
+      ctx.fill();
+    }
+
+    // Row label
+    ctx.fillStyle = done ? '#22c55e' : active ? '#93c5fd' : '#374151';
+    ctx.font = `${Math.max(8, SCALE * .65)}px Inter`;
+    ctx.textAlign = 'right';
+    ctx.fillText(`R${r}`, ML - 5, p0.cy + 3.5);
+  }
+
+  // Field boundary
+  ctx.strokeStyle = '#374151'; ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(tl.cx, tl.cy, fw, fh);
+  ctx.setLineDash([]);
+
+  // Axis labels
+  ctx.fillStyle = '#374151';
+  ctx.font = `${Math.max(8, SCALE * .65)}px Inter`;
+  ctx.textAlign = 'center';
+  for (let x = 0; x <= CFG.fieldLen; x += Math.max(10, Math.floor(CFG.fieldLen / 8))) {
+    const p = toC(x, 0);
+    ctx.fillText(`${x}m`, p.cx, canvas.height - MB + 14);
+  }
+  ctx.textAlign = 'right';
+  for (let y = 0; y <= CFG.fieldWid; y += Math.max(5, Math.floor(CFG.fieldWid / 6))) {
+    const p = toC(0, y);
+    ctx.fillText(`${y}m`, ML - 4, p.cy + 3.5);
+  }
+
+  // Start star
+  drawStar(toC(0, 0), 6, '#22c55e');
+}
+
+function drawStar({cx, cy}, r, col) {
+  ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = .8;
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a  = -Math.PI/2 + i * 2*Math.PI/5;
+    const ai = a + Math.PI/5;
+    const ox = cx + r * Math.cos(a), oy = cy + r * Math.sin(a);
+    const ix = cx + .4*r*Math.cos(ai), iy = cy + .4*r*Math.sin(ai);
+    i === 0 ? ctx.moveTo(ox, oy) : ctx.lineTo(ix, iy);
+    ctx.lineTo(ox, oy);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+
+// ─────────────────────────────────────────────────────────────
+//  DRAW DYNAMIC
+// ─────────────────────────────────────────────────────────────
+function drawTrail(trail, color, lw, alpha = 1, colored = false) {
+  if (trail.length < 2) return;
+  ctx.globalAlpha = alpha;
+  if (!colored) {
+    ctx.strokeStyle = color; ctx.lineWidth = lw;
+    ctx.beginPath();
+    let p0 = toC(trail[0].x, trail[0].y);
+    ctx.moveTo(p0.cx, p0.cy);
+    trail.forEach((pt, i) => { if (i) { const p = toC(pt.x, pt.y); ctx.lineTo(p.cx, p.cy); } });
+    ctx.stroke();
+  } else {
+    // Color by CTE: green→yellow→red
+    for (let i = 1; i < trail.length; i++) {
+      const c   = trail[i].cte ?? 0;
+      const t   = Math.min(c / CFG.cteAlert, 1);
+      const r2  = Math.round(t > .5 ? 255 : t * 2 * 255);
+      const g2  = Math.round(t > .5 ? (1 - t) * 2 * 200 : 200);
+      ctx.strokeStyle = `rgb(${r2},${g2},40)`;
+      ctx.lineWidth   = lw;
+      ctx.beginPath();
+      const pa = toC(trail[i-1].x, trail[i-1].y);
+      const pb = toC(trail[i].x,   trail[i].y);
+      ctx.moveTo(pa.cx, pa.cy); ctx.lineTo(pb.cx, pb.cy); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawTractor(x, y, heading) {
+  const p = toC(x, y);
+  const size = Math.max(5, SCALE * .85);
+  ctx.save();
+  ctx.translate(p.cx, p.cy);
+  ctx.rotate(-heading);
+  ctx.shadowColor = 'rgba(233,30,99,.7)'; ctx.shadowBlur = 12;
+  // Body
+  ctx.fillStyle = '#e91e63';
+  ctx.beginPath(); ctx.roundRect(-size, -size*.55, size*2, size*1.1, 3); ctx.fill();
+  // Cab
+  ctx.fillStyle = '#880e4f';
+  ctx.fillRect(-size*.15, -size*.55, size*.85, size*.42);
+  // Front arrow
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.moveTo(size, 0); ctx.lineTo(size*.5, -size*.35); ctx.lineTo(size*.5, size*.35); ctx.closePath(); ctx.fill();
+  // Wheels
+  ctx.fillStyle = '#111'; ctx.shadowBlur = 0;
+  [[-size*.6,-size*.7],[size*.3,-size*.7],[-size*.6,size*.55],[size*.3,size*.55]].forEach(([wx,wy]) => {
+    ctx.fillRect(wx-size*.11, wy, size*.22, size*.17);
+  });
+  ctx.restore();
+}
+
+function drawDynamic() {
+  drawStatic();
+  if (!trailOn) { if (pathIdx > 0) drawTractor(PATH[pathIdx-1].x, PATH[pathIdx-1].y, PATH_HDG[pathIdx-1]); return; }
+  // Trails
+  drawTrail(trueTrail,  '#22c55e', 1.5, .65);
+  if (noiseOn)  drawTrail(gpsTrail,   '#f97316', 1.2, .45);
+  drawTrail(mambaTrail, '#e91e63', 2.2, .9, true);  // CTE-colored
+  // Vehicle
+  if (pathIdx > 0) {
+    const cur = PATH[pathIdx - 1];
+    drawTractor(cur.x, cur.y, PATH_HDG[pathIdx-1]);
+    // CTE vertical line
+    if (cur.type === 'row') {
+      const ry = ROW_Y[cur.row];
+      const pv = toC(cur.x, cur.y), pl = toC(cur.x, ry);
+      ctx.strokeStyle = 'rgba(233,30,99,.4)'; ctx.lineWidth = 1;
+      ctx.setLineDash([2,3]);
+      ctx.beginPath(); ctx.moveTo(pv.cx, pv.cy); ctx.lineTo(pl.cx, pl.cy); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  CHART DRAWING HELPERS
+// ─────────────────────────────────────────────────────────────
+function drawLineChart(canvas, datasets, opts = {}) {
+  const W = canvas.offsetWidth || 250, H = canvas.offsetHeight || 90;
+  canvas.width  = W * devicePixelRatio;
+  canvas.height = H * devicePixelRatio;
+  const c = canvas.getContext('2d');
+  c.scale(devicePixelRatio, devicePixelRatio);
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = '#1f2937'; c.fillRect(0, 0, W, H);
+
+  if (!datasets.length || !datasets[0].data.length) return;
+
+  const maxN   = Math.max(...datasets.map(d => d.data.length));
+  const allVals = datasets.flatMap(d => d.data);
+  const maxV   = Math.max(...allVals, opts.maxY ?? 0.01);
+  const pad    = 4;
+
+  // Grid
+  c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = .5;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad + (i / 4) * (H - pad * 2);
+    c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+  }
+
+  // Lines
+  datasets.forEach(ds => {
+    if (ds.data.length < 2) return;
+    const slice = ds.data.slice(-200);
+    c.beginPath();
+    slice.forEach((v, i) => {
+      const x = (i / (Math.max(slice.length, 2) - 1)) * W;
+      const y = H - pad - (v / maxV) * (H - pad * 2);
+      i === 0 ? c.moveTo(x, y) : c.lineTo(x, y);
+    });
+    c.strokeStyle = ds.color; c.lineWidth = ds.lw ?? 1.5; c.stroke();
+
+    // Fill
+    if (ds.fill) {
+      const lx = ((Math.min(slice.length, 200) - 1) / (Math.max(slice.length, 2) - 1)) * W;
+      c.lineTo(lx, H); c.lineTo(0, H); c.closePath();
+      const g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, ds.fill + '55'); g.addColorStop(1, ds.fill + '08');
+      c.fillStyle = g; c.fill();
+    }
+  });
+
+  // Current value label
+  datasets.forEach(ds => {
+    if (!ds.data.length) return;
+    const v = ds.data[ds.data.length - 1];
+    c.fillStyle = ds.color; c.font = `500 9px JetBrains Mono`;
+    c.textAlign = 'right';
+    c.fillText(v.toFixed(3), W - 2, 12);
+  });
+}
+
+function drawBarChart(canvas, bars, opts = {}) {
+  const W = canvas.offsetWidth || 250, H = canvas.offsetHeight || 80;
+  canvas.width  = W * devicePixelRatio;
+  canvas.height = H * devicePixelRatio;
+  const c = canvas.getContext('2d');
+  c.scale(devicePixelRatio, devicePixelRatio);
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = '#1f2937'; c.fillRect(0, 0, W, H);
+
+  if (!bars.length) return;
+
+  const maxV = Math.max(...bars.map(b => b.v), 0.01);
+  const barW = W / bars.length;
+  const gap  = barW * 0.2;
+
+  bars.forEach((bar, i) => {
+    const x = i * barW + gap;
+    const bw = barW - gap * 2;
+    const bh = (bar.v / maxV) * (H - 22);
+    c.fillStyle = bar.color ?? '#e91e63';
+    c.beginPath(); c.roundRect(x, H - bh - 16, bw, bh, 2); c.fill();
+    // Label
+    c.fillStyle = '#8b949e'; c.font = `9px JetBrains Mono`; c.textAlign = 'center';
+    c.fillText(`R${bar.label}`, x + bw / 2, H - 4);
+    if (bar.v > 0) {
+      c.fillStyle = '#e6edf3';
+      c.fillText(bar.v.toFixed(3), x + bw / 2, H - bh - 18);
+    }
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+//  DASHBOARD UPDATE
+// ─────────────────────────────────────────────────────────────
+let chartFrame = 0;
+function updateDash(cur, gps, mamba, cte, gpsCte) {
+  // Position
+  document.getElementById('mX').innerHTML = `${cur.x.toFixed(2)}<span class="mu">m</span>`;
+  document.getElementById('mY').innerHTML = `${cur.y.toFixed(2)}<span class="mu">m</span>`;
+
+  // Heading
+  const hdeg = ((PATH_HDG[Math.max(0,pathIdx-1)] * 180 / Math.PI) + 360) % 360;
+  document.getElementById('mHd').innerHTML = `${hdeg.toFixed(1)}<span class="mu">°</span>`;
+
+  // Speed
+  document.getElementById('mSpd').innerHTML = `${(CFG.speed*speedMult).toFixed(2)}<span class="mu">m/s</span>`;
+
+  // CTE
+  const cteEl = document.getElementById('mCTE');
+  cteEl.innerHTML = `${cte.toFixed(3)}<span class="mu">m</span>`;
+  cteEl.style.color = cte < CFG.cteWarn ? '#22c55e' : cte < CFG.cteAlert ? '#eab308' : '#f97316';
+
+  document.getElementById('mGpsCTE').innerHTML = `${gpsCte.toFixed(3)}<span class="mu">m</span>`;
+
+  // RMSE
+  const gpsRmse   = errN > 0 ? Math.sqrt(gpsErrSq   / errN) : 0;
+  const mambaRmse = errN > 0 ? Math.sqrt(mambaErrSq / errN) : 0;
+  document.getElementById('mGpsRMSE').innerHTML   = `${gpsRmse.toFixed(3)}<span class="mu">m</span>`;
+  document.getElementById('mMambaRMSE').innerHTML = `${mambaRmse.toFixed(3)}<span class="mu">m</span>`;
+
+  const imp = gpsRmse > 0 ? ((gpsRmse - mambaRmse) / gpsRmse * 100) : 0;
+  const impEl = document.getElementById('mImprove');
+  impEl.innerHTML = errN > 5 ? `${imp.toFixed(1)}%` : '—';
+  impEl.style.color = imp > 0 ? '#22c55e' : '#f97316';
+
+  // Phase
+  let ph = cur.type === 'entry' ? 'ENTRY APPROACH'
+         : cur.type === 'arc'   ? 'ARC TURN'
+         : `ROW ${cur.row} — ${cur.dir === 'east' ? '→ E' : '← W'}`;
+  document.getElementById('mPhase').textContent = ph;
+  document.getElementById('phaseTag').textContent = ph;
+
+  // Progress
+  const pct = Math.round(pathIdx / PATH.length * 100);
+  document.getElementById('prgLabel').textContent = `${pathIdx} / ${PATH.length} steps`;
+  document.getElementById('prgPct').textContent    = `${pct}%`;
+  document.getElementById('progFill').style.width  = `${pct}%`;
+
+  // Header
+  document.getElementById('hStatus').textContent =
+    `RUNNING · Step ${pathIdx}/${PATH.length} · ${pct}% · RMSE ${mambaRmse.toFixed(3)}m`;
+
+  // Mamba SSM bars
+  const wrap = document.getElementById('ssmWrap');
+  const stX  = mambaX.state(), stY = mambaY.state();
+  const d    = stX.length;
+  if (wrap.children.length !== d) {
+    wrap.innerHTML = '';
+    for (let i = 0; i < d; i++) {
+      const bar = document.createElement('div');
+      bar.className = 'ssm-bar'; bar.id = `sb${i}`;
+      wrap.appendChild(bar);
+    }
+    document.getElementById('ssmLbl').textContent = Array.from({length:d},(_,i)=>`h[${i}]`).join(' · ');
+  }
+  const combined = stX.map((v, i) => Math.abs(v) + Math.abs(stY[i]));
+  const maxSt    = Math.max(...combined, .001);
+  combined.forEach((v, i) => {
+    const bar  = document.getElementById(`sb${i}`);
+    if (!bar) return;
+    bar.style.height = `${Math.max(2, Math.round(v/maxSt*34))}px`;
+    bar.style.background = `hsl(${310-i*15},80%,55%)`;
+  });
+
+  // Gauges
+  const dt = mambaX.dt;
+  document.getElementById('gDt').style.width = `${Math.min(100,dt*115)}%`;
+  document.getElementById('vDt').textContent  = dt.toFixed(3);
+
+  const nErr = Math.hypot(gps.x - cur.x, gps.y - cur.y);
+  document.getElementById('gNoise').style.width = `${Math.min(100,nErr/(CFG.noiseSig*3)*100)}%`;
+  document.getElementById('vNoise').textContent  = nErr.toFixed(3);
+
+  const mErr = Math.hypot(mamba.x - cur.x, mamba.y - cur.y);
+  document.getElementById('gMErr').style.width = `${Math.min(100,mErr/(CFG.noiseSig*3)*100)}%`;
+  document.getElementById('vMErr').textContent  = mErr.toFixed(3);
+
+  // Row pills
+  if (cur.type === 'row') curRow = cur.row;
+  document.getElementById('curRowLbl').textContent  = curRow || '—';
+  document.getElementById('doneRowLbl').textContent = rowDone.size;
+  ROW_SEQ.forEach(r => {
+    const el = document.getElementById(`rp_${r}`);
+    if (el) el.className = 'rpill ' + (rowDone.has(r)?'done':r===curRow?'active':'pending');
+  });
+
+  // Summary (stats tab)
+  document.getElementById('sumDist').innerHTML  = `${totalDist.toFixed(1)}<span class="mu">m</span>`;
+  const elapsed = (performance.now() - missionStart) / 1000;
+  const m = Math.floor(elapsed/60), s = Math.floor(elapsed%60);
+  document.getElementById('sumTime').innerHTML  = `${m}:${String(s).padStart(2,'0')}`;
+  document.getElementById('sumGRMSE').innerHTML = `${gpsRmse.toFixed(3)}<span class="mu">m</span>`;
+  document.getElementById('sumMRMSE').innerHTML = `${mambaRmse.toFixed(3)}<span class="mu">m</span>`;
+
+  // Analytics charts (every 6 frames)
+  chartFrame++;
+  if (chartFrame % 6 === 0) {
+    drawLineChart(document.getElementById('cteCmp'), [
+      { data: cteHist.map(v => v.gps),   color: '#f97316', lw: 1.2, fill: '#f97316' },
+      { data: cteHist.map(v => v.mamba), color: '#e91e63', lw: 2,   fill: '#e91e63' },
+    ]);
+    document.getElementById('cteMaxLbl').textContent =
+      `max GPS: ${(Math.max(...cteHist.map(v=>v.gps),0)).toFixed(3)}m · Mamba: ${(Math.max(...cteHist.map(v=>v.mamba),0)).toFixed(3)}m`;
+
+    drawLineChart(document.getElementById('impChart'), [
+      { data: impHist, color: '#22c55e', lw: 1.5, fill: '#22c55e' },
+    ], { maxY: 100 });
+
+    // Row CTE bars
+    const bars = ROW_SEQ.map(r => {
+      const st = rowStats[r];
+      return {
+        label: r,
+        v:     st && st.mambaCTEs.length ? st.mambaCTEs.reduce((a,b)=>a+b,0)/st.mambaCTEs.length : 0,
+        color: rowDone.has(r) ? '#22c55e' : r === curRow ? '#e91e63' : '#374151',
+      };
+    });
+    drawBarChart(document.getElementById('rowCTE'), bars);
+
+    // Histogram of mamba CTE
+    drawCTEHist();
+
+    // Stats table
+    updateStatsTable();
+  }
+}
+
+function drawCTEHist() {
+  const canvas  = document.getElementById('histChart');
+  const allCTEs = cteHist.map(v => v.mamba);
+  if (!allCTEs.length) return;
+  const maxV = Math.max(...allCTEs);
+  const bins  = 20;
+  const counts = new Array(bins).fill(0);
+  allCTEs.forEach(v => { const b = Math.min(bins-1, Math.floor(v/maxV*bins)); counts[b]++; });
+  const maxC = Math.max(...counts);
+  const bars  = counts.map((c, i) => ({
+    label: '',
+    v:     c / maxC * maxV,  // scale to CTE for y-axis
+    color: `hsl(${120 - i*(120/bins)},70%,50%)`,
+  }));
+  drawBarChart(canvas, bars);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  STATS TABLE
+// ─────────────────────────────────────────────────────────────
+function initStatsTable() {
+  const tb = document.getElementById('statsTbody');
+  tb.innerHTML = '';
+  ROW_SEQ.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.id = `str_${r}`;
+    tr.innerHTML = `
+      <td>${r}</td>
+      <td><span class="badge pending" id="stb_${r}">Pending</span></td>
+      <td id="stm_${r}">—</td>
+      <td id="stmax_${r}">—</td>
+      <td id="stg_${r}">—</td>
+      <td id="stimp_${r}">—</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function updateStatsTable() {
+  let bestR = null, bestV = Infinity, worstR = null, worstV = 0;
+  ROW_SEQ.forEach(r => {
+    const st    = rowStats[r];
+    const badge = document.getElementById(`stb_${r}`);
+    if (!badge) return;
+
+    const status = rowDone.has(r) ? 'done' : r === curRow ? 'active' : 'pending';
+    badge.className = `badge ${status}`;
+    badge.textContent = status === 'done' ? '✓ Done' : status === 'active' ? '⟳ Active' : 'Pending';
+
+    if (st && st.mambaCTEs.length) {
+      const mMean = st.mambaCTEs.reduce((a,b)=>a+b,0)/st.mambaCTEs.length;
+      const mMax  = Math.max(...st.mambaCTEs);
+      const gMean = st.gpsCTEs.reduce((a,b)=>a+b,0)/st.gpsCTEs.length;
+      const imp_  = gMean > 0 ? ((gMean - mMean) / gMean * 100).toFixed(0) : '—';
+
+      const col = mMean < CFG.cteWarn ? '#22c55e' : mMean < CFG.cteAlert ? '#eab308' : '#f97316';
+      document.getElementById(`stm_${r}`).innerHTML =
+        `<span style="color:${col}">${mMean.toFixed(3)}</span><span class="err-bar" style="width:${Math.round(mMean/CFG.cteAlert*30)}px;background:${col}"></span>`;
+      document.getElementById(`stmax_${r}`).textContent = mMax.toFixed(3);
+      document.getElementById(`stg_${r}`).textContent   = gMean.toFixed(3);
+      document.getElementById(`stimp_${r}`).innerHTML   =
+        `<span style="color:#22c55e">${imp_}%</span>`;
+
+      if (rowDone.has(r)) {
+        if (mMean < bestV)  { bestV = mMean; bestR = r; }
+        if (mMean > worstV) { worstV = mMean; worstR = r; }
+      }
+    }
+  });
+  if (bestR)  document.getElementById('sumBest').textContent  = `Row ${bestR}`;
+  if (worstR) document.getElementById('sumWorst').textContent = `Row ${worstR}`;
+}
+
+// ─────────────────────────────────────────────────────────────
+//  STEP
+// ─────────────────────────────────────────────────────────────
+function step() {
+  if (pathIdx >= PATH.length) { finishMission(); return; }
+
+  const cur = PATH[pathIdx];
+
+  // GPS noise
+  const gps = {
+    x: cur.x + (noiseOn ? randn() * CFG.noiseSig : 0),
+    y: cur.y + (noiseOn ? randn() * CFG.noiseSig : 0),
+  };
+
+  // Velocity for Mamba selectivity
+  const vel = pathIdx > 0 ? Math.hypot(cur.x - PATH[pathIdx-1].x, cur.y - PATH[pathIdx-1].y) : 0;
+  totalDist += vel;
+
+  // Mamba
+  const mx = mambaX.update(gps.x, vel);
+  const my = mambaY.update(gps.y, vel);
+  const mamba = { x: mx, y: my };
+
+  // CTE (only on row segments)
+  let cte = 0, gpsCte = 0;
+  if (cur.type === 'row' && ROW_Y[cur.row] !== undefined) {
+    cte    = Math.abs(mamba.y - ROW_Y[cur.row]);
+    gpsCte = Math.abs(gps.y   - ROW_Y[cur.row]);
+    cteHist.push({ t: pathIdx, mamba: cte, gps: gpsCte });
+
+    // Per-row accumulate
+    if (!rowStats[cur.row]) rowStats[cur.row] = { mambaCTEs: [], gpsCTEs: [] };
+    rowStats[cur.row].mambaCTEs.push(cte);
+    rowStats[cur.row].gpsCTEs.push(gpsCte);
+
+    // Heatmap
+    addHeat(cur.x, cur.y, cte);
+  }
+
+  // RMSE accumulators
+  gpsErrSq   += (gps.x - cur.x)**2   + (gps.y - cur.y)**2;
+  mambaErrSq += (mamba.x - cur.x)**2 + (mamba.y - cur.y)**2;
+  errN++;
+
+  // Improvement history
+  if (errN > 0 && errN % 20 === 0) {
+    const g = Math.sqrt(gpsErrSq/errN), m = Math.sqrt(mambaErrSq/errN);
+    impHist.push(g > 0 ? (g-m)/g*100 : 0);
+  }
+
+  // Mark row complete when arc starts after a row
+  if (cur.type === 'arc' && pathIdx > 0 && PATH[pathIdx-1].type === 'row') {
+    rowDone.add(PATH[pathIdx-1].row);
+  }
+  // Mark final row done
+  if (pathIdx === PATH.length - 1 && cur.type === 'row') rowDone.add(cur.row);
+
+  // Trails
+  trueTrail.push({ x: cur.x, y: cur.y });
+  gpsTrail.push({ x: gps.x, y: gps.y });
+  mambaTrail.push({ x: mamba.x, y: mamba.y, cte });
+  if (trueTrail.length > MAX_TRAIL) { trueTrail.shift(); gpsTrail.shift(); mambaTrail.shift(); }
+
+  updateDash(cur, gps, mamba, cte, gpsCte);
+  drawDynamic();
+
+  pathIdx++;
+}
+
+function finishMission() {
+  isPlaying = false;
+  cancelAnimationFrame(animId); animId = null;
+  document.getElementById('btnPlay').innerHTML = '<span>↺</span> Replay';
+  document.getElementById('sdot').className = 'sdot done';
+  document.getElementById('phaseTag').textContent = '✓ MISSION COMPLETE';
+
+  // Mark all rows done
+  ROW_SEQ.forEach(r => rowDone.add(r));
+
+  // Final charts
+  drawLineChart(document.getElementById('cteCmp'), [
+    { data: cteHist.map(v => v.gps),   color: '#f97316', lw: 1.2 },
+    { data: cteHist.map(v => v.mamba), color: '#e91e63', lw: 2 },
+  ]);
+  const bars = ROW_SEQ.map(r => {
+    const st = rowStats[r];
+    return { label: r, v: st?.mambaCTEs.length ? st.mambaCTEs.reduce((a,b)=>a+b,0)/st.mambaCTEs.length : 0, color: '#22c55e' };
+  });
+  drawBarChart(document.getElementById('rowCTE'), bars);
+  updateStatsTable();
+
+  const gpsRmse   = Math.sqrt(gpsErrSq/errN);
+  const mambaRmse = Math.sqrt(mambaErrSq/errN);
+  const imp = ((gpsRmse - mambaRmse) / gpsRmse * 100).toFixed(1);
+  document.getElementById('sumMsg').textContent =
+    `✓ Mission complete — Mamba reduces error by ${imp}% vs raw GPS`;
+  document.getElementById('hStatus').textContent =
+    `COMPLETE · Mamba RMSE ${mambaRmse.toFixed(3)}m · GPS RMSE ${gpsRmse.toFixed(3)}m · Improvement ${imp}%`;
+  drawDynamic();
+}
+
+// ─────────────────────────────────────────────────────────────
+//  ANIMATION LOOP
+// ─────────────────────────────────────────────────────────────
+function animLoop(ts) {
+  if (!isPlaying) return;
+  if (!lastTs) lastTs = ts;
+  const dt = (ts - lastTs) / 1000;
+  lastTs = ts;
+  stepAcc += dt * (CFG.speed / 1.5 * 60 * speedMult);   // pts per sec
+  while (stepAcc >= 1 && pathIdx < PATH.length) { step(); stepAcc -= 1; }
+  if (pathIdx < PATH.length && isPlaying) animId = requestAnimationFrame(animLoop);
+}
+
+// ─────────────────────────────────────────────────────────────
+//  CONFIG PANEL LOGIC
+// ─────────────────────────────────────────────────────────────
+function refreshSeqPreview() {
+  const seq = seqFromConfig();
+  document.getElementById('seqPreview').textContent = seq.join(' → ');
+}
+
+function linkSlider(id, key, lbl, decimals = 0, suffix = '') {
+  const el  = document.getElementById(id);
+  const lel = document.getElementById(lbl);
+  const upd = () => {
+    CFG[key] = parseFloat(el.value);
+    lel.textContent = `${parseFloat(el.value).toFixed(decimals)}${suffix}`;
+    if (['nRows','seqMode','seqCustom'].includes(key)) refreshSeqPreview();
+    // Update spacing label
+    if (key === 'nRows' || key === 'fieldWid') {
+      document.getElementById('lbl_spacing').textContent = `${(CFG.fieldWid/CFG.nRows).toFixed(2)} m`;
+    }
+    document.getElementById('cfgStatus').textContent = 'PENDING';
+    document.getElementById('cfgStatus').style.color = '#eab308';
+  };
+  el.addEventListener('input', upd);
+  upd();   // init
+}
+
+linkSlider('cfg_len',     'fieldLen', 'lbl_len',     0, ' m');
+linkSlider('cfg_wid',     'fieldWid', 'lbl_wid',     0, ' m');
+linkSlider('cfg_rows',    'nRows',    'lbl_rows',    0);
+linkSlider('cfg_speed',   'speed',    'lbl_speed',   2, ' m/s');
+linkSlider('cfg_noise',   'noiseSig', 'lbl_noise',   2, ' m');
+linkSlider('cfg_arc',     'arcTens',  'lbl_arc',     2);
+linkSlider('cfg_dstate',  'dState',   'lbl_dstate',  0);
+linkSlider('cfg_decay',   'decayA',   'lbl_decay',   2);
+linkSlider('cfg_inB',     'inputB',   'lbl_inB',     2);
+linkSlider('cfg_cteW',    'cteWarn',  'lbl_cteW',    2, ' m');
+linkSlider('cfg_cteA',    'cteAlert', 'lbl_cteA',    2, ' m');
+
+document.getElementById('cfg_seqMode').addEventListener('change', function () {
+  CFG.seqMode = this.value;
+  document.getElementById('customSeqRow').style.display = this.value === 'custom' ? '' : 'none';
+  refreshSeqPreview();
+  document.getElementById('cfgStatus').textContent = 'PENDING';
+  document.getElementById('cfgStatus').style.color = '#eab308';
+});
+document.getElementById('cfg_seqCustom').addEventListener('input', function () {
+  CFG.seqCustom = this.value;
+  refreshSeqPreview();
+});
+
+document.getElementById('btnApply').addEventListener('click', () => {
+  applyConfig();
+});
+document.getElementById('btnDefault').addEventListener('click', () => {
+  // Reset sliders to default
+  const defaults = {
+    cfg_len:'80', cfg_wid:'35', cfg_rows:'8', cfg_speed:'1.5',
+    cfg_noise:'0.25', cfg_arc:'0.55', cfg_dstate:'4',
+    cfg_decay:'0.9', cfg_inB:'0.6', cfg_cteW:'0.15', cfg_cteA:'0.30'
+  };
+  for (const [id, val] of Object.entries(defaults)) {
+    const el = document.getElementById(id);
+    if (el) { el.value = val; el.dispatchEvent(new Event('input')); }
+  }
+  document.getElementById('cfg_seqMode').value = 'auto';
+  document.getElementById('cfg_seqMode').dispatchEvent(new Event('change'));
+  applyConfig();
+});
+
+function applyConfig() {
+  stopSim();
+  resetState();
+  buildPath();
+  fitCanvas();
+  initRowPills();
+  initStatsTable();
+  initHeatGrid();
+  document.getElementById('hFieldInfo').textContent =
+    `${CFG.fieldLen}m × ${CFG.fieldWid}m · ${CFG.nRows} rows`;
+  document.getElementById('cfgStatus').textContent = 'APPLIED';
+  document.getElementById('cfgStatus').style.color = '#22c55e';
+  drawStatic();
+  // Clear charts
+  ['cteCmp','rowCTE','impChart','histChart'].forEach(id => {
+    const c = document.getElementById(id);
+    const w = c.offsetWidth || 250, h = c.offsetHeight || 80;
+    c.width = w; c.height = h;
+    const cx = c.getContext('2d'); cx.clearRect(0,0,w,h);
+    cx.fillStyle='#1f2937'; cx.fillRect(0,0,w,h);
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+//  ROW PILLS
+// ─────────────────────────────────────────────────────────────
+function initRowPills() {
+  const container = document.getElementById('rowSeq');
+  container.innerHTML = '';
+  ROW_SEQ.forEach(r => {
+    const el = document.createElement('div');
+    el.className = 'rpill pending'; el.id = `rp_${r}`; el.textContent = r;
+    container.appendChild(el);
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+//  CONTROLS
+// ─────────────────────────────────────────────────────────────
+function stopSim() {
+  isPlaying = false;
+  if (animId) { cancelAnimationFrame(animId); animId = null; }
+  lastTs = null; stepAcc = 0;
+  document.getElementById('btnPlay').innerHTML = '<span>▶</span> Play';
+  document.getElementById('sdot').className = 'sdot idle';
+}
+
+document.getElementById('btnPlay').addEventListener('click', () => {
+  if (pathIdx >= PATH.length) { applyConfig(); return; }
+  isPlaying = !isPlaying;
+  if (isPlaying) {
+    lastTs = null;
+    document.getElementById('btnPlay').innerHTML = '<span>⏸</span> Pause';
+    document.getElementById('sdot').className = 'sdot';
+    animId = requestAnimationFrame(animLoop);
+  } else {
+    stopSim();
+    document.getElementById('btnPlay').innerHTML = '<span>▶</span> Resume';
+  }
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopSim(); resetState(); buildPath(); fitCanvas();
+  initRowPills(); initStatsTable(); initHeatGrid(); drawStatic();
+  document.getElementById('phaseTag').textContent = 'READY — Press ▶ Play';
+  document.getElementById('hStatus').textContent = 'IDLE — Press ▶ to start';
+});
+
+document.querySelectorAll('[data-spd]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    speedMult = +btn.dataset.spd;
+    document.querySelectorAll('[data-spd]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+document.getElementById('togNoise').addEventListener('change', e => { noiseOn = e.target.checked; });
+document.getElementById('togTrail').addEventListener('change', e => { trailOn = e.target.checked; drawDynamic(); });
+document.getElementById('togHeat').addEventListener('change', e => { heatOn = e.target.checked; drawDynamic(); });
+
+// Tabs
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
+  });
+});
+
+// Resize
+window.addEventListener('resize', () => { fitCanvas(); drawDynamic(); });
+
+// ─────────────────────────────────────────────────────────────
+//  BOOT
+// ─────────────────────────────────────────────────────────────
+buildPath();
+fitCanvas();
+resetState();
+initRowPills();
+initStatsTable();
+initHeatGrid();
+refreshSeqPreview();
+drawStatic();
+
+document.getElementById('ctrlInfo').textContent =
+  `Field: ${CFG.fieldLen}m × ${CFG.fieldWid}m  ·  Path: ${PATH.length} pts`;
+
+console.log(`Path: ${PATH.length} pts · Rows: ${ROW_SEQ.join('→')} · Scale: ${SCALE.toFixed(1)} px/m`);
+</script>
+</body>
+</html>
